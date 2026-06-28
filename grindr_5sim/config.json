@@ -1,0 +1,38 @@
+{
+    "5sim": {
+        "api_key": "eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE4MTM4MzY3NTYsImlhdCI6MTc4MjMwMDc1NiwicmF5IjoiYjQ0OWZmZDRhYzY1NmYwZTQxNjZlMmIzODczZTFiOTAiLCJzdWIiOjQyNDg0OTV9.E-dzMecu6LRcbF3mvHS31eortVIhmItAgmtOCj-N7GF4PiK6niBEm-KaEfEdx2UMwP_VDJqAhrjRfbRxfmSFrEljOBC3fhoy94rBHDScI5CZwIjpMIqT2OHgeFBZfFxiq5tp_6Ou0jMhJV0Jp3368OR4hDW73LrdM9Ez8dxvs1HWelSTGM3K7DQMgQ4J6vcCTO57y4UmXHHBP-K6s7_v4TRifDLBSxCzu1OECzqir6UuuOTGFs0jRNjxRIBxd-q49tO-42O8Yeqoz0n9xqimvcFTMGYv_qsAVsaOTf_sjqg9E7u_nv8Cuu61a0Sy5nALoorTgnL21v0skxkY7s9NXw",
+        "base_url": "https://5sim.net/v1",
+        "country": "england",
+        "operator": "virtual51"
+    },
+    "grindr": {
+        "email_domain": "gmail.com",
+        "password_length": 12,
+        "age": 25,
+        "profile_name": "",
+        "headless": false
+    },
+    "retry": {
+        "max_sms_wait_seconds": 300,
+        "poll_interval_seconds": 5,
+        "max_retries": 3,
+        "sms_timeout_seconds": 120
+    },
+    "proxy": {
+        "grindr": "http://127.0.0.1:7897"
+    },
+    "country_proxies": {
+        "india": "http://127.0.0.1:7897",
+        "indonesia": "http://127.0.0.1:7897",
+        "philippines": "http://127.0.0.1:7897",
+        "malaysia": "http://127.0.0.1:7897",
+        "england": "http://127.0.0.1:7897"
+    },
+    "ai": {
+        "api_key": "YOUR_OPENAI_API_KEY",
+        "api_url": "https://api.openai.com/v1/chat/completions"
+    },
+    "xianyu": {
+        "headless": false
+    }
+}
