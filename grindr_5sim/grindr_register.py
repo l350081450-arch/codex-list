@@ -288,6 +288,9 @@ class GrindrRegistrar:
     def register(self, phone_number, get_verification_code, max_wait=300):
         email = self.custom_email or self._gen_email(self.email_domain)
         password = self._gen_pw(self.password_length)
+        # Save credentials immediately (backup)
+        with open("accounts.txt", "a", encoding="utf-8") as _f:
+            _f.write(f"{email}|{password}|{phone_number}\n")
         username = self.profile_name or self._gen_user()
 
         if not self.check_adb():
