@@ -1,6 +1,5 @@
-# -*- coding: utf-8 -*-
-"""
-5sim delivery bridge - no dependencies
+﻿# -*- coding: utf-8 -*-
+"""5sim delivery bridge - no dependencies
 POST /buy  -> buy phone + background SMS polling
 GET  /code/<id> -> check code
 GET  /store -> list active
@@ -10,11 +9,8 @@ GET  /health -> status + balance
 import sys, os, json, time, threading, logging
 from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
-from socketserver import ThreadingMixIn
-
-class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
-    daemon_threads = True
 from urllib.parse import urlparse
+from socketserver import ThreadingMixIn
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fivesim_client import FiveSimClient
@@ -51,7 +47,6 @@ def make_client():
     import urllib3
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
     cli.session.verify = False
-    # Monkey-patch longer timeout
     _orig_get = cli.session.get
     def _get_with_timeout(url, **kw):
         kw.setdefault("timeout", 60)
@@ -89,24 +84,53 @@ def send_callback(rec):
     if not XIANYU_API_KEY or not rec.cookie_id:
         return
     import urllib.request
+
+    chat_id = rec.chat_id
+    to_user_id = rec.buyer_id or ""
+
+    # Resolve chat_id from xianyu SQLite DB
+    if not chat_id and to_user_id:
+        try:
+            import sqlite3
+            db_path = r"C:\Users\32657\Desktop\iwen-codex\codex-list\xianyu-auto-reply-fix\data\xianyu_data.db"
+            db = sqlite3.connect(db_path)
+            db.row_factory = sqlite3.Row
+            row = db.execute(
+                "SELECT chat_id FROM chat_messages WHERE cookie_id=? AND sender_id=? ORDER BY created_at DESC LIMIT 1",
+                (rec.cookie_id, to_user_id)
+            ).fetchone()
+            db.close()
+            if row and row["chat_id"]:
+                chat_id = row["chat_id"]
+                logger.info(f"[CB] Resolved chat_id={chat_id} from DB for buyer={to_user_id}")
+            else:
+                logger.warning(f"[CB] No chat_id found in DB for cookie={rec.cookie_id} buyer={to_user_id}")
+        except Exception as e:
+            logger.warning(f"[CB] DB lookup failed: {e}")
+
     payload = json.dumps({
         "api_key": XIANYU_API_KEY,
         "cookie_id": rec.cookie_id,
-        "chat_id": rec.chat_id or "",
-        "to_user_id": rec.buyer_id or "",
+        "chat_id": chat_id or "",
+        "to_user_id": to_user_id,
         "message": f"[自动发货] 验证码: {rec.code}\n手机号: {rec.phone}",
     }).encode()
+
     try:
         req = urllib.request.Request(f"{XIANYU_API_BASE}/send-message", data=payload,
             headers={"Content-Type": "application/json"}, method="POST")
-        urllib.request.urlopen(req, timeout=15)
-        logger.info(f"[CB] Code sent #{rec.id}")
+        resp = urllib.request.urlopen(req, timeout=15)
+        body = resp.read().decode()
+        result = json.loads(body)
+        if result.get("success"):
+            logger.info(f"[CB] Code sent #{rec.id} OK")
+        else:
+            logger.error(f"[CB] Code sent #{rec.id} FAILED: {body}")
     except Exception as e:
         logger.error(f"[CB] Fail #{rec.id}: {e}")
 
 
 def do_buy(data):
-    """Run in a thread so we don't block the HTTP server."""
     product = data.get("product", sim_cfg.get("product", "grindr"))
     country = data.get("country", sim_cfg.get("country", "england"))
     operator = data.get("operator", sim_cfg.get("operator", "any"))
@@ -139,10 +163,13 @@ def do_buy(data):
     }
 
 
-# Track pending buy results
-_buy_results = {}  # request_id -> {"done": bool, "result": dict}
+_buy_results = {}
 _buy_lock = threading.Lock()
 _req_counter = 0
+
+
+class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
+    daemon_threads = True
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -196,7 +223,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "not found"}, 404)
         data = self._read_body()
 
-        # Run buy in background thread to avoid blocking
         global _req_counter
         with _buy_lock:
             _req_counter += 1
@@ -210,7 +236,6 @@ class Handler(BaseHTTPRequestHandler):
 
         threading.Thread(target=_run, daemon=True).start()
 
-        # Wait up to 45s for result
         deadline = time.time() + 90
         while time.time() < deadline:
             with _buy_lock:
@@ -226,7 +251,7 @@ class Handler(BaseHTTPRequestHandler):
 
         with _buy_lock:
             _buy_results.pop(rid, None)
-        return self._json({"error": "timeout (>45s)"}, 504)
+        return self._json({"error": "timeout (>90s)"}, 504)
 
     def log_message(self, fmt, *args):
         pass
@@ -234,22 +259,9 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("DELIVERY_API_PORT", 5005))
-    server = HTTPServer(("0.0.0.0", port), Handler)
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     logger.info(f"[*] Bridge on http://0.0.0.0:{port} | {sim_cfg.get('product','?')}/{sim_cfg.get('country','?')}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         server.shutdown()
-
-
-
-
-
-
-
-
-
-
-
-
-

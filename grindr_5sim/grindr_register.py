@@ -290,7 +290,7 @@ class GrindrRegistrar:
         password = self._gen_pw(self.password_length)
         # Save credentials immediately (backup)
         with open("accounts.txt", "a", encoding="utf-8") as _f:
-            _f.write(f"{email}|{password}|{phone_number}\n")
+            _f.write(f"{email} {password} {phone_number}\n")
         username = self.profile_name or self._gen_user()
 
         if not self.check_adb():
